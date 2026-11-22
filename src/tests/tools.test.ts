@@ -275,6 +275,62 @@ describe('foods and units', () => {
     await run(setup(client), 'update_unit', { id: FROM, fraction: false });
     expect(client.put).toHaveBeenCalledWith(`/units/${FROM}`, { id: FROM, name: 'kilogram', fraction: false });
   });
+  it('sets a food label when creating and keeps units label-free', async () => {
+    const client = mockClient();
+    const m = setup(client);
+    await run(m, 'create_food', { name: 'Milk', label_id: FROM });
+    expect(client.post).toHaveBeenCalledWith('/foods', { name: 'Milk', labelId: FROM });
+    expect(Object.keys(m.toolConfigs.get('create_unit')?.inputSchema ?? {})).not.toContain('label_id');
+    expect(Object.keys(m.toolConfigs.get('update_unit')?.inputSchema ?? {})).not.toContain('label_id');
+  });
+  it('changes a food label and drops the stale nested label object', async () => {
+    const client = mockClient({
+      get: vi.fn(async () => ({ id: FROM, name: 'Milk', labelId: TO, label: { id: TO, name: 'Old' } })),
+    });
+    await run(setup(client), 'update_food', { id: FROM, label_id: FROM });
+    expect(client.put).toHaveBeenCalledWith(`/foods/${FROM}`, { id: FROM, name: 'Milk', labelId: FROM });
+  });
+  it('removes a food label when label_id is null', async () => {
+    const client = mockClient({ get: vi.fn(async () => ({ id: FROM, name: 'Milk', labelId: TO, label: { id: TO } })) });
+    await run(setup(client), 'update_food', { id: FROM, label_id: null });
+    expect(client.put).toHaveBeenCalledWith(`/foods/${FROM}`, { id: FROM, name: 'Milk', labelId: null });
+  });
+  it('leaves the label alone when a food update does not mention it', async () => {
+    const client = mockClient({ get: vi.fn(async () => ({ id: FROM, name: 'Milk', labelId: TO })) });
+    await run(setup(client), 'update_food', { id: FROM, description: 'Dairy' });
+    expect(client.put).toHaveBeenCalledWith(`/foods/${FROM}`, {
+      id: FROM,
+      name: 'Milk',
+      labelId: TO,
+      description: 'Dairy',
+    });
+  });
+  it('lists, creates, updates and deletes labels', async () => {
+    const client = mockClient({
+      get: vi.fn(async (path: string) =>
+        path === '/groups/labels'
+          ? { page: 1, per_page: 50, total: 0, total_pages: 0, items: [] }
+          : { id: FROM, name: 'Dairy', color: '#959595' },
+      ),
+    });
+    const m = setup(client);
+    await run(m, 'list_labels', { search: 'dai' });
+    expect(client.get).toHaveBeenCalledWith(
+      '/groups/labels',
+      expect.objectContaining({ search: 'dai', page: 1, perPage: 50 }),
+    );
+    await run(m, 'create_label', { name: 'Dairy', color: '#ffffff' });
+    expect(client.post).toHaveBeenCalledWith('/groups/labels', { name: 'Dairy', color: '#ffffff' });
+    await run(m, 'update_label', { id: FROM, color: '#123456' });
+    expect(client.put).toHaveBeenCalledWith(`/groups/labels/${FROM}`, { id: FROM, name: 'Dairy', color: '#123456' });
+    await run(m, 'delete_label', { id: FROM });
+    expect(client.delete).toHaveBeenCalledWith(`/groups/labels/${FROM}`);
+  });
+  it('rejects a label color that is not a hex value', () => {
+    const { schemas } = setup();
+    expect(schemas.get('create_label')?.safeParse({ name: 'Dairy', color: 'red' }).success).toBe(false);
+    expect(schemas.get('create_label')?.safeParse({ name: 'Dairy', color: '#959595' }).success).toBe(true);
+  });
   it('gives foods aliases but not the unit-only fields', () => {
     const { toolConfigs } = setup();
     expect(Object.keys(toolConfigs.get('update_food')?.inputSchema ?? {})).toContain('aliases');

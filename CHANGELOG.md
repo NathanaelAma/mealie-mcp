@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Label tools in the `organizers` group: `list_labels`, `create_label`, `update_label` and `delete_label`.
+- `create_food` and `update_food` accept `label_id` to set a food's shopping-list label (`null` on update removes it), and `list_foods` returns it. Every recipe and shopping list that uses the food picks the label up.
+
 ## [1.1.0-beta.1] - 2026-11-18
 
 ### Added

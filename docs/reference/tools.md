@@ -29,9 +29,9 @@
 | Tool | Description |
 |---|---|
 | `parse_ingredients` | Uses Mealie's parser to split free-text ingredient lines into quantity, unit and food. It only reads: nothing is created, so a food or unit Mealie does not know may come back without an id. Create it with create_food / create_unit before using it in create_recipe. |
-| `list_foods` | Lists or searches foods in Mealie's shared vocabulary. Each item has its id and aliases. `search` is free text handled by Mealie; it is certain to look at the name, and whether it also matches plural names and aliases is up to Mealie, so try the plural or the alias too before concluding something is missing. |
-| `create_food` | Adds a food to Mealie's shared vocabulary. Recipes reference it by id, so create it here before using it in an ingredient. |
-| `update_food` | Changes the given fields of a food and leaves the others alone. |
+| `list_foods` | Lists or searches foods in Mealie's shared vocabulary. Each item has its id, label and aliases. `search` is free text handled by Mealie; it is certain to look at the name, and whether it also matches plural names and aliases is up to Mealie, so try the plural or the alias too before concluding something is missing. |
+| `create_food` | Adds a food to Mealie's shared vocabulary. Recipes reference it by id, so create it here before using it in an ingredient. `label_id` sets its shopping-list label. |
+| `update_food` | Changes the given fields of a food and leaves the others alone. `label_id` sets the food's shopping-list label (null removes it). |
 | `merge_foods` | Merges one food into another. from_id disappears and every ingredient that used it moves to to_id, so recipes keep their links. Use this for near-duplicates instead of delete_food, which unlinks the ingredients. Cannot be undone. |
 | `delete_food` | Permanently deletes a food. Ingredients using it lose the link; to keep them, use merge_foods instead. |
 | `list_units` | Lists or searches units in Mealie's shared vocabulary. Each item has its id, abbreviations, fraction and use_abbreviation settings and aliases. `search` is free text handled by Mealie; it is certain to look at the name, and whether it also matches plural names and aliases is up to Mealie, so try the plural or the alias too before concluding something is missing. |
@@ -59,6 +59,10 @@
 | `create_recipe_tool` | Creates a recipe tool. |
 | `rename_recipe_tool` | Renames a recipe tool. |
 | `delete_recipe_tool` | Permanently deletes a recipe tool and removes it from every recipe. |
+| `list_labels` | Lists or searches shopping-list labels with their ids and colors. A label is set on a food (create_food / update_food) or on a single shopping item. |
+| `create_label` | Creates a shopping-list label, for example an aisle or a store. |
+| `update_label` | Renames a label or changes its color and leaves the other field alone. |
+| `delete_label` | Permanently deletes a label. Foods and shopping items that used it are left without a label. |
 
 ## cookbooks
 

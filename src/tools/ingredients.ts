@@ -58,6 +58,17 @@ export function registerIngredientTools(server: McpServer, client: MealieClient)
             ),
         }
       : {};
+    // Only foods carry a label (it drives shopping-list grouping and sorting); units have none in Mealie.
+    const foodShape: ToolShape = isUnit
+      ? {}
+      : {
+          label_id: idSchema
+            .nullable()
+            .optional()
+            .describe(
+              'Shopping-list label for this food, from list_labels. Every recipe and shopping list using the food picks it up. On update, null removes the label.',
+            ),
+        };
     const fieldsOf = (args: Record<string, unknown>) => ({
       name: args.name,
       pluralName: args.plural_name,
@@ -67,6 +78,7 @@ export function registerIngredientTools(server: McpServer, client: MealieClient)
       pluralAbbreviation: args.plural_abbreviation,
       useAbbreviation: args.use_abbreviation,
       fraction: args.fraction,
+      labelId: args.label_id,
     });
 
     defineTool(
@@ -75,7 +87,7 @@ export function registerIngredientTools(server: McpServer, client: MealieClient)
       {
         title: `List ${kind.plural}`,
         description: `Lists or searches ${kind.plural} in Mealie's shared vocabulary. Each item has its id${
-          isUnit ? ', abbreviations, fraction and use_abbreviation settings' : ''
+          isUnit ? ', abbreviations, fraction and use_abbreviation settings' : ', label'
         } and aliases. \`search\` is free text handled by Mealie; it is certain to look at the name, and whether it also matches plural names and aliases is up to Mealie, so try the plural or the alias too before concluding something is missing.`,
         inputSchema: { search: z.string().optional(), ...paginationShape },
         annotations: READ_ANNOTATIONS,
@@ -96,6 +108,7 @@ export function registerIngredientTools(server: McpServer, client: MealieClient)
           description: z.string().optional(),
           aliases: aliasesSchema,
           ...unitShape,
+          ...foodShape,
         },
         annotations: WRITE_ANNOTATIONS,
       },
@@ -115,10 +128,18 @@ export function registerIngredientTools(server: McpServer, client: MealieClient)
           description: z.string().optional(),
           aliases: aliasesSchema,
           ...unitShape,
+          ...foodShape,
         },
         annotations: UPDATE_ANNOTATIONS,
       },
-      ({ id, ...args }) => mergePut(client, `${kind.path}/${id}`, fieldsOf(args)),
+      async ({ id, ...args }) => {
+        if (isUnit || (args as { label_id?: string | null }).label_id === undefined)
+          return mergePut(client, `${kind.path}/${id}`, fieldsOf(args));
+        // The stored food carries both labelId and the resolved label object; send only the new labelId so
+        // the old nested label cannot win.
+        const { label: _stale, ...current } = await client.get<Record<string, unknown>>(`${kind.path}/${id}`);
+        return client.put(`${kind.path}/${id}`, { ...current, ...defined(fieldsOf(args)) });
+      },
     );
 
     defineTool(
